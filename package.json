@@ -1,0 +1,24 @@
+{
+  "name": "mapeador-ftth",
+  "version": "1.0.0",
+  "description": "",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexsilvabf03-max/mapeamentoFTTH.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/alexsilvabf03-max/mapeamentoFTTH/issues"
+  },
+  "homepage": "https://github.com/alexsilvabf03-max/mapeamentoFTTH#readme",
+  "dependencies": {
+    "express": "^5.2.1"
+  }
+}
