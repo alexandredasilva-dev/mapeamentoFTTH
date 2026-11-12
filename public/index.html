@@ -2,15 +2,12 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Mapeador FTTH - FX Telecom</title>
 
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
-    <!-- MarkerCluster CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
 
     <style>
         * {
@@ -33,6 +30,7 @@
         #map {
             width: 100%;
             height: 100vh;
+            height: 100dvh; /* acompanha a barra de endereço do navegador do celular */
             z-index: 1;
         }
 
@@ -71,6 +69,15 @@
 
         .btn:hover {
             background-color: #0056b3;
+        }
+
+        .btn {
+            touch-action: manipulation; /* sem atraso de duplo toque */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .rotulo-curto {
+            display: none;
         }
 
         .btn.ativo {
@@ -176,11 +183,41 @@
             width: 100%;
         }
 
+        /* Pinos das caixas no mapa */
+        .ftth-marker {
+            background: none;
+            border: none;
+        }
+
+        .ftth-marker svg {
+            display: block;
+            overflow: visible;
+            transform-origin: 50% 92%;
+            transition: transform 0.15s ease;
+        }
+
+        .ftth-marker:hover svg,
+        .ftth-marker:active svg {
+            transform: scale(1.12);
+        }
+
+        /* Ação destrutiva separada das outras, para não tocar sem querer */
+        .popup-perigo {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e3e6ea;
+        }
+
+        .popup-excluir {
+            justify-content: center;
+            width: 100%;
+        }
+
         /* Painel de navegação pela fibra */
         .painel-nav {
             position: absolute;
             left: 50%;
-            bottom: 16px;
+            bottom: calc(16px + env(safe-area-inset-bottom));
             transform: translateX(-50%);
             z-index: 1000;
             width: min(480px, calc(100% - 32px));
@@ -258,16 +295,82 @@
             align-self: center;
         }
 
+        /* ---------- Celular ---------- */
         @media (max-width: 600px) {
             .top-bar {
-                top: 10px;
-                width: 92%;
-                border-radius: 15px;
-                padding: 8px;
+                top: calc(8px + env(safe-area-inset-top));
+                width: calc(100% - 16px);
+                border-radius: 14px;
+                padding: 6px;
+                gap: 6px;
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
             }
-            .btn {
-                padding: 6px 10px;
+
+            .top-bar .btn {
+                flex-direction: column;
+                justify-content: center;
+                gap: 2px;
+                min-height: 52px;
+                padding: 6px 4px;
+                border-radius: 10px;
                 font-size: 12px;
+                line-height: 1.1;
+            }
+
+            .top-bar .btn .icone {
+                font-size: 18px;
+            }
+
+            .rotulo-longo {
+                display: none;
+            }
+
+            .rotulo-curto {
+                display: inline;
+            }
+
+            /* No modo padrão o status não diz nada útil; nos outros modos ele
+               traz a instrução ("Clique no mapa"), então aparece. */
+            #status-modo {
+                grid-column: 1 / -1;
+                text-align: center;
+            }
+
+            #status-modo[data-modo="NAVEGACAO"] {
+                display: none;
+            }
+
+            .popup-nav .btn,
+            .popup-excluir,
+            .modal .btn,
+            .painel-nav .btn {
+                min-height: 44px;
+                font-size: 14px;
+                justify-content: center;
+            }
+
+            /* 16px evita o zoom automático do iPhone ao tocar num campo */
+            .form-group input,
+            .form-group select {
+                font-size: 16px;
+                min-height: 44px;
+            }
+
+            .modal-content {
+                margin: calc(12px + env(safe-area-inset-top)) auto 12px;
+                width: calc(100% - 24px);
+                max-height: calc(100dvh - 24px);
+                overflow-y: auto;
+            }
+
+            .modal-actions .btn {
+                flex: 1;
+            }
+
+            .painel-nav {
+                width: calc(100% - 16px);
+                bottom: calc(8px + env(safe-area-inset-bottom));
             }
         }
     </style>
@@ -276,12 +379,12 @@
 
     <!-- BARRA DE FERRAMENTAS PRINCIPAL -->
     <div class="top-bar">
-        <button id="btn-caixas" class="btn">📦 Adicionar Caixa</button>
-        <button id="btn-fibras" class="btn">🧵 Traçar Fibra</button>
+        <button id="btn-caixas" class="btn"><span class="icone">📦</span><span class="rotulo-longo">Adicionar Caixa</span><span class="rotulo-curto">Caixa</span></button>
+        <button id="btn-fibras" class="btn"><span class="icone">🧵</span><span class="rotulo-longo">Traçar Fibra</span><span class="rotulo-curto">Fibra</span></button>
         <button id="btn-concluir-fibra" class="btn btn-ativo" style="display: none; background-color: #28a745;">✅ Finalizar Cabo</button>
-        <button id="btn-gps" class="btn">🎯 Minha Posição</button>
-        <button id="btn-navegacao" class="btn">🧭 Iniciar Navegação</button>
-        <span id="status-modo">Modo: Navegação</span>
+        <button id="btn-gps" class="btn"><span class="icone">🎯</span><span class="rotulo-longo">Minha Posição</span><span class="rotulo-curto">Posição</span></button>
+        <button id="btn-navegacao" class="btn"><span class="icone">🧭</span><span class="rotulo-longo">Iniciar Navegação</span><span class="rotulo-curto">Navegar</span></button>
+        <span id="status-modo" data-modo="NAVEGACAO">Modo: Navegação</span>
     </div>
 
     <!-- MAPA -->
@@ -405,9 +508,6 @@
     <!-- Leaflet JS (Deve carregar ANTES dos plugins) -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     
-    <!-- MarkerCluster JS -->
-    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.js"></script>
-
     <!-- Módulo Principal ES6 -->
     <script type="module" src="./main.js"></script>
 </body>

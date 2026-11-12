@@ -14,9 +14,22 @@ import { FiberNavigator } from './navigation/FiberNavigator.js';
 const attenuationEngine = new AttenuationEngine();
 
 // Inicialização do mapa com suporte a Canvas para alta performance
+const ehCelular = L.Browser.mobile;
 const map = L.map('map', {
-    preferCanvas: true
+    preferCanvas: true,
+    // Cabo é uma linha fina: no dedo, aceita toque a até 15 px da linha.
+    renderer: L.canvas({ tolerance: ehCelular ? 15 : 5 }),
+    // No celular o zoom é por pinça; os botões +/- só ocupariam espaço.
+    zoomControl: !ehCelular
 }).setView([-3.7319, -38.5267], 13);
+
+if (!ehCelular) map.zoomControl.setPosition('bottomright');
+
+// Ao abrir um popup, o mapa desliza para ele não ficar embaixo da barra de cima.
+L.Popup.mergeOptions({
+    autoPanPaddingTopLeft: L.point(10, ehCelular ? 90 : 110),
+    autoPanPaddingBottomRight: L.point(10, 20)
+});
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors'
@@ -32,7 +45,9 @@ const renderer = new LeafletRenderer(map, {
             const caixaObj = ent.tipo === 'CTO' 
                 ? new CTO(ent.id, ent.nome, ent.coords, ent.portasAtendimento)
                 : new CEO(ent.id, ent.nome, ent.coords, ent.qtdFusoes);
-            return caixaObj.obterElementoPopup();
+            const conteudo = caixaObj.obterElementoPopup();
+            conteudo.appendChild(criarBotaoExcluir(`Excluir ${ent.tipo}`, () => excluirCaixa(ent.id)));
+            return conteudo;
         } else {
             // **[ATUALIZADO]** Cálculo dinâmico de atenuação para cabos usando o motor
             const metros = ent.metragem || 0;
@@ -50,6 +65,7 @@ const renderer = new LeafletRenderer(map, {
                 Perda Total Estimada: <b>${orcamentoCabo.perdaTotalDb} dB</b>
             `;
             tempDiv.appendChild(criarBotoesNavegacao(ent));
+            tempDiv.appendChild(criarBotaoExcluir('Excluir Cabo', () => excluirCabo(ent.id)));
             return tempDiv;
         }
     }
@@ -57,9 +73,74 @@ const renderer = new LeafletRenderer(map, {
 
 conectarStoreAoRenderer(store, renderer);
 
+// ---------- Exclusão de caixas e cabos ----------
+function criarBotaoExcluir(rotulo, aoClicar) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'btn btn-danger popup-excluir';
+    botao.textContent = `🗑️ ${rotulo}`;
+    botao.addEventListener('click', aoClicar);
+    const area = document.createElement('div');
+    area.className = 'popup-perigo';
+    area.appendChild(botao);
+    return area;
+}
+
+function portaInternaDaCaixa(caixa) {
+    return caixa.tipo === 'CTO' ? `spl:${caixa.nome}:in` : `ceo:${caixa.nome}:bandeja:1`;
+}
+
+async function excluirCaixa(id) {
+    const caixa = store.get('nos', id);
+    if (!caixa) return;
+
+    // Não apaga em cascata: um cabo sem caixa na ponta vira lixo no mapa.
+    const ligados = store.all('cabos').filter(c => c.origemId === id || c.destinoId === id);
+    if (ligados.length > 0) {
+        const nomes = ligados.map(c => c.nome).join(', ');
+        alert(`${caixa.nome} tem ${ligados.length} cabo(s) ligado(s): ${nomes}.\nExclua os cabos primeiro.`);
+        return;
+    }
+
+    if (!confirm(`Excluir ${caixa.tipo} ${caixa.nome}? Isso não pode ser desfeito.`)) return;
+
+    try {
+        await NetworkRepository.removerNo(id);
+        map.closePopup();
+        store.remove('nos', id);
+        redeGraph.removeNode(portaInternaDaCaixa(caixa));
+        redeGraph.removeNode(id);
+    } catch (erro) {
+        console.error('Erro ao excluir caixa:', erro);
+        alert(`Não foi possível excluir ${caixa.nome}: ${erro.message}`);
+    }
+}
+
+async function excluirCabo(id) {
+    const cabo = store.get('cabos', id);
+    if (!cabo) return;
+    if (!confirm(`Excluir o cabo ${cabo.nome}? Isso não pode ser desfeito.`)) return;
+
+    try {
+        await NetworkRepository.removerCabo(id);
+        map.closePopup();
+        if (caboEmNavegacaoId === id) navegador.parar();
+        store.remove('cabos', id);
+        // Só desliga as caixas no grafo se nenhum outro cabo liga as duas.
+        const outroCaboIgual = store.all('cabos').some(c =>
+            (c.origemId === cabo.origemId && c.destinoId === cabo.destinoId) ||
+            (c.origemId === cabo.destinoId && c.destinoId === cabo.origemId));
+        if (!outroCaboIgual) redeGraph.disconnect(cabo.origemId, cabo.destinoId);
+    } catch (erro) {
+        console.error('Erro ao excluir cabo:', erro);
+        alert(`Não foi possível excluir ${cabo.nome}: ${erro.message}`);
+    }
+}
+
 // ---------- Navegação seguindo a fibra ----------
 const navegador = new FiberNavigator(map);
 const btnNavegacao = document.getElementById('btn-navegacao');
+let caboEmNavegacaoId = null;
 
 function nomeDaCaixa(id, padrao) {
     return store.get('nos', id)?.nome ?? padrao;
@@ -93,6 +174,7 @@ function iniciarNavegacao(caboId, inverter) {
         return;
     }
     const pontos = inverter ? [...cabo.rota].reverse() : [...cabo.rota];
+    caboEmNavegacaoId = caboId;
     const destinoId = inverter ? cabo.origemId : cabo.destinoId;
     navegador.iniciar({
         pontos,
@@ -102,7 +184,10 @@ function iniciarNavegacao(caboId, inverter) {
 }
 
 navegador.onMudanca((ativo) => {
-    btnNavegacao.textContent = ativo ? '⏹ Parar Navegação' : '🧭 Iniciar Navegação';
+    if (!ativo) caboEmNavegacaoId = null;
+    btnNavegacao.querySelector('.icone').textContent = ativo ? '⏹' : '🧭';
+    btnNavegacao.querySelector('.rotulo-longo').textContent = ativo ? 'Parar Navegação' : 'Iniciar Navegação';
+    btnNavegacao.querySelector('.rotulo-curto').textContent = ativo ? 'Parar' : 'Navegar';
     btnNavegacao.classList.toggle('ativo', ativo);
 });
 

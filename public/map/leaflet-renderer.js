@@ -1,5 +1,30 @@
 // public/map/leaflet-renderer.js
 
+// Símbolos desenhados numa grade de 24x24, em traço branco.
+const ESTILOS_CAIXA = {
+    // CTO: uma fibra entra e se divide para os clientes (splitter).
+    CTO: {
+        cor: '#1e293b',
+        classe: 'cto-marker',
+        simbolo: `
+            <path d="M3 12h6"/>
+            <path d="M9 12l9-6.5M9 12h9M9 12l9 6.5"/>
+            <circle cx="9" cy="12" r="1.6" fill="#fff" stroke="none"/>
+            <circle cx="19.5" cy="5.5" r="1.6" fill="#fff" stroke="none"/>
+            <circle cx="19.5" cy="12" r="1.6" fill="#fff" stroke="none"/>
+            <circle cx="19.5" cy="18.5" r="1.6" fill="#fff" stroke="none"/>`
+    },
+    // CEO: duas pontas de cabo emendadas dentro de um protetor.
+    CEO: {
+        cor: '#ea580c',
+        classe: 'ceo-marker',
+        simbolo: `
+            <path d="M2.5 12h5M16.5 12h5"/>
+            <rect x="7.5" y="8" width="9" height="8" rx="2.5"/>
+            <path d="M10.5 12h3"/>`
+    }
+};
+
 export class LeafletRenderer {
     constructor(map, { criarPopup }) {
         this.map = map;
@@ -20,78 +45,27 @@ export class LeafletRenderer {
     }
 
     /**
-     * Cria ícones SVG realistas baseados nas imagens de referência
-     * para CTO (Preta, retangular) e CEO (Laranja, cilíndrica).
+     * Ícone em formato de pino, com a cor e o símbolo do tipo da caixa.
+     * A ponta do pino marca o ponto exato da caixa no mapa.
      */
     _criarIconePersonalizado(tipo) {
-        let svgContent = '';
-        let className = 'ftth-marker';
-
-        if (tipo === 'CTO') {
-            // CTO Realista (Preta, Retangular) - Baseada na image_9.png
-            // Simula o formato tridimensional, nervuras e dobradiças
-            svgContent = `
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 50" width="34" height="42">
-                    <!-- Sombra projetada -->
-                    <rect x="3" y="5" width="34" height="40" rx="4" fill="rgba(0,0,0,0.3)" filter="blur(2px)"/>
-                    
-                    <!-- Corpo da Caixa (Preto Fosco) -->
-                    <rect x="2" y="2" width="36" height="46" rx="3" fill="#111111" stroke="#333333" stroke-width="1.5"/>
-                    
-                    <!-- Nervuras de proteção superiores (cinza escuro) -->
-                    <rect x="6" y="6" width="28" height="4" rx="1" fill="#333333"/>
-                    <rect x="6" y="14" width="28" height="4" rx="1" fill="#333333"/>
-                    
-                    <!-- Dobradiças/Fechos na lateral (simulando a image_9.png) -->
-                    <rect x="36" y="10" width="4" height="6" rx="1" fill="#444444"/>
-                    <rect x="36" y="22" width="4" height="6" rx="1" fill="#444444"/>
-                    
-                    <!-- Detalhe interno simulando as portas (cinza muito escuro) -->
-                    <rect x="8" y="26" width="24" height="16" rx="2" fill="#0a0a0a" stroke="#222222" stroke-width="1"/>
-                    <line x1="8" y1="34" x2="32" y2="34" stroke="#222222" stroke-width="1"/>
-                </svg>
-            `;
-            className += ' cto-marker';
-        } else {
-            // CEO/Célula Realista (Laranja, Cilíndrica) - Baseada na image_10.png
-            // Simula o formato circular, nervuras e entradas de cabo inferiores
-            svgContent = `
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 50" width="34" height="42">
-                    <!-- Sombra projetada -->
-                    <ellipse cx="20" cy="45" rx="18" ry="4" fill="rgba(0,0,0,0.3)" filter="blur(2px)"/>
-                    
-                    <!-- Cúpula Cilíndrica (Laranja Industrial) -->
-                    <path d="M6 10 C6 2 34 2 34 10 L34 38 C34 46 6 46 6 38 Z" fill="#e67e22" stroke="#d35400" stroke-width="1.5"/>
-                    
-                    <!-- Nervuras horizontais (Laranja mais escuro) -->
-                    <ellipse cx="20" cy="18" rx="14" ry="2" fill="none" stroke="#d35400" stroke-width="1"/>
-                    <ellipse cx="20" cy="26" rx="14" ry="2" fill="none" stroke="#d35400" stroke-width="1"/>
-                    <ellipse cx="20" cy="34" rx="14" ry="2" fill="none" stroke="#d35400" stroke-width="1"/>
-                    
-                    <!-- Base e Entrada de Cabos (Cinza industrial escuro) -->
-                    <path d="M6 38 C6 46 34 46 34 38 L34 48 L6 48 Z" fill="#2c3e50" stroke="#1c2833" stroke-width="1.5"/>
-                    <rect x="12" y="42" width="6" height="6" rx="1" fill="#1c2833"/>
-                    <rect x="22" y="42" width="6" height="6" rx="1" fill="#1c2833"/>
-                </svg>
-            `;
-            className += ' ceo-marker';
-        }
-
+        const estilo = ESTILOS_CAIXA[tipo] ?? ESTILOS_CAIXA.CEO;
         return L.divIcon({
-            className: className,
+            className: `ftth-marker ${estilo.classe}`,
             html: `
-                <div style="
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transform: translate(-17px, -21px); /* Centralizar */
-                ">
-                    ${svgContent}
-                </div>
-            `,
-            iconSize: [34, 42],
-            iconAnchor: [17, 21], // Base inferior centralizada
-            popupAnchor: [0, -21]
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 52" width="40" height="52" aria-hidden="true">
+                    <ellipse cx="20" cy="49" rx="7" ry="2.5" fill="rgba(0,0,0,0.25)"/>
+                    <path d="M20 48 C20 48 36 31 36 19 A16 16 0 1 0 4 19 C4 31 20 48 20 48 Z"
+                          fill="${estilo.cor}" stroke="#fff" stroke-width="2.5"/>
+                    <circle cx="20" cy="19" r="11" fill="rgba(255,255,255,0.16)"/>
+                    <g transform="translate(9 8) scale(0.9167)" fill="none" stroke="#fff"
+                       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        ${estilo.simbolo}
+                    </g>
+                </svg>`,
+            iconSize: [40, 52],
+            iconAnchor: [20, 48],
+            popupAnchor: [0, -44]
         });
     }
 

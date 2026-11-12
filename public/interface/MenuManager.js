@@ -116,6 +116,7 @@ export class MenuManager {
     atualizarUI() {
         this.btnCaixas.classList.remove('ativo');
         this.btnFibras.classList.remove('ativo');
+        this.statusModo.dataset.modo = this.modoAtivo;
 
         if (this.modoAtivo === 'CAIXAS') {
             this.btnCaixas.classList.add('ativo');

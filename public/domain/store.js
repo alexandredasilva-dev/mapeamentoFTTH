@@ -21,14 +21,14 @@ export class NetworkStore {
     const op = this.#col[col].has(ent.id) ? 'update' : 'add';
     const congelada = Object.freeze({ ...ent }); // Garante imutabilidade de domínio
     this.#col[col].set(ent.id, congelada);
-    this.#emit({ col, op, ent: congelada });
+    this.#emit({ col, op, id: ent.id, ent: congelada });
   }
 
   remove(col, id) {
     const ent = this.#col[col]?.get(id);
     if (!ent) return;
     this.#col[col].delete(id);
-    this.#emit({ col, op: 'remove', ent });
+    this.#emit({ col, op: 'remove', id, ent });
   }
 
   subscribe(fn) { 

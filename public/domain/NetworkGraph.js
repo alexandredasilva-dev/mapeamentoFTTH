@@ -19,6 +19,21 @@ export class NetworkGraph {
         this.edgeInfo.set(this.#key(a, b), { tipo, perdaDb });
     }
 
+    disconnect(a, b) {
+        this.adj.get(a)?.delete(b);
+        this.adj.get(b)?.delete(a);
+        this.edgeInfo.delete(this.#key(a, b));
+    }
+
+    // Remove a porta e todas as ligações dela
+    removeNode(porta) {
+        for (const vizinho of this.adj.get(porta) ?? []) {
+            this.adj.get(vizinho)?.delete(porta);
+            this.edgeInfo.delete(this.#key(porta, vizinho));
+        }
+        this.adj.delete(porta);
+    }
+
     // Rastreia o caminho óptico da OLT até o destino (ex: cliente)
     trace(origem, parar = (p) => p.startsWith('cli:')) {
         const visitado = new Set([origem]);
