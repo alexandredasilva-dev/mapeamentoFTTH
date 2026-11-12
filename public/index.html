@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Mapeador FTTH - FX Telecom</title>
 
+    <!-- App instalável (tela inicial do celular) -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" type="image/svg+xml" href="icons/icone.svg">
+    <link rel="apple-touch-icon" href="icons/icone-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mapeador">
+
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
@@ -410,6 +420,141 @@
             display: block;
         }
 
+        /* ---------- Conta, sincronização e tela de acesso ---------- */
+        .btn-conta {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: #0f172a;
+            color: #fff;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            position: relative;
+            flex: none;
+            touch-action: manipulation;
+        }
+
+        /* Bolinha de sincronização no canto do botão da conta */
+        .btn-conta::after {
+            content: '';
+            position: absolute;
+            right: -1px;
+            bottom: -1px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            background: var(--cor-sync, #16a34a);
+        }
+
+        body[data-sync="enviando"] { --cor-sync: #f59e0b; }
+        body[data-sync="offline"] { --cor-sync: #dc2626; }
+
+        .status-sync {
+            position: absolute;
+            top: calc(var(--altura-barra, 72px) + 8px + env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            white-space: nowrap;
+        }
+
+        .status-sync[data-estado="ok"] { display: none; }
+        .status-sync[data-estado="enviando"] { background: #fff4e5; color: #8a5300; }
+        .status-sync[data-estado="offline"] { background: #fdecea; color: #b02a37; }
+        body.navegando .status-sync { display: none; }
+
+        .tela-acesso {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            display: grid;
+            place-items: center;
+            padding: 24px 16px;
+            background: linear-gradient(160deg, #0f172a 0%, #1e293b 60%, #0f7a3d 140%);
+            color: #fff;
+        }
+
+        .acesso-cartao {
+            width: min(380px, 100%);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .acesso-logo {
+            width: 72px;
+            height: 72px;
+        }
+
+        .acesso-titulo {
+            font-size: 26px;
+            font-weight: 800;
+        }
+
+        .acesso-texto {
+            font-size: 16px;
+            line-height: 1.4;
+            color: #cbd5e1;
+        }
+
+        .acesso-email {
+            font-size: 15px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 14px;
+            border-radius: 10px;
+            overflow-wrap: anywhere;
+        }
+
+        .acesso-botao {
+            width: 100%;
+            min-height: 52px;
+            border-radius: 26px;
+            border: none;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: #fff;
+            color: #0f172a;
+            touch-action: manipulation;
+        }
+
+        .acesso-botao.secundario {
+            background: transparent;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
+        .tela-acesso[data-estado="carregando"] .acesso-texto::after {
+            content: '';
+            display: block;
+            width: 28px;
+            height: 28px;
+            margin: 16px auto 0;
+            border: 3px solid rgba(255, 255, 255, 0.25);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: girar 0.8s linear infinite;
+        }
+
+        @keyframes girar {
+            to { transform: rotate(360deg); }
+        }
+
         /* ---------- Celular ---------- */
         @media (max-width: 600px) {
             .top-bar {
@@ -419,7 +564,8 @@
                 padding: 6px;
                 gap: 6px;
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
+                grid-template-columns: repeat(4, 1fr) 40px;
+                align-items: center;
             }
 
             .top-bar .btn {
@@ -501,7 +647,37 @@
         <button id="btn-concluir-fibra" class="btn btn-ativo" style="display: none; background-color: #28a745;">✅ Finalizar Cabo</button>
         <button id="btn-gps" class="btn"><span class="icone">🎯</span><span class="rotulo-longo">Minha Posição</span><span class="rotulo-curto">Posição</span></button>
         <button id="btn-navegacao" class="btn"><span class="icone">🧭</span><span class="rotulo-longo">Iniciar Navegação</span><span class="rotulo-curto">Navegar</span></button>
+        <button id="btn-conta" class="btn-conta" type="button" aria-label="Conta" hidden><span class="conta-inicial">?</span></button>
         <span id="status-modo" data-modo="NAVEGACAO">Modo: Navegação</span>
+    </div>
+
+    <!-- AVISO DE SINCRONIZAÇÃO (só aparece sem sinal ou salvando) -->
+    <div id="status-sync" class="status-sync" data-estado="ok" role="status" aria-live="polite"><span class="sync-texto">Tudo salvo</span></div>
+
+    <!-- TELA DE ACESSO (login) -->
+    <div id="tela-acesso" class="tela-acesso" data-estado="carregando">
+        <div class="acesso-cartao">
+            <svg class="acesso-logo" viewBox="0 0 40 52" aria-hidden="true">
+                <path d="M20 48 C20 48 36 31 36 19 A16 16 0 1 0 4 19 C4 31 20 48 20 48 Z" fill="#ea580c" stroke="#fff" stroke-width="2.5"/>
+                <g transform="translate(9 8) scale(0.9167)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12h6"/><path d="M9 12l9-6.5M9 12h9M9 12l9 6.5"/>
+                </g>
+            </svg>
+            <div id="acesso-titulo" class="acesso-titulo">Mapeador FTTH</div>
+            <div id="acesso-texto" class="acesso-texto">Carregando…</div>
+            <div id="acesso-email" class="acesso-email" hidden></div>
+            <button id="acesso-entrar" class="acesso-botao" type="button" hidden>
+                <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/>
+                    <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/>
+                    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
+                </svg>
+                Entrar com Google
+            </button>
+            <button id="acesso-tentar" class="acesso-botao" type="button" hidden>Tentar de novo</button>
+            <button id="acesso-trocar" class="acesso-botao secundario" type="button" hidden>Entrar com outra conta</button>
+        </div>
     </div>
 
     <!-- MAPA -->

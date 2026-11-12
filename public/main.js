@@ -7,6 +7,8 @@ import { NetworkStore } from './domain/store.js';
 import { criarNo } from './domain/no.js';
 import { LeafletRenderer, conectarStoreAoRenderer } from './map/leaflet-renderer.js';
 import { db } from './services/firebaseConfig.js';
+import { observarUsuario, entrarComGoogle, sair } from './services/auth.js';
+import { TelaAcesso } from './interface/TelaAcesso.js';
 // **[NOVO]** Importação do motor de atenuação
 import { AttenuationEngine } from './domain/attenuation-engine.js';
 import { FiberNavigator } from './navigation/FiberNavigator.js';
@@ -38,6 +40,8 @@ L.Popup.mergeOptions({
 });
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // CORS: permite ao service worker guardar o mapa já visto para usar sem sinal.
+    crossOrigin: true,
     attribution: '© OpenStreetMap contributors'
 }).addTo(map);
 
@@ -96,7 +100,7 @@ function portaInternaDaCaixa(caixa) {
     return caixa.tipo === 'CTO' ? `spl:${caixa.nome}:in` : `ceo:${caixa.nome}:bandeja:1`;
 }
 
-async function excluirCaixa(id) {
+function excluirCaixa(id) {
     const caixa = store.get('nos', id);
     if (!caixa) return;
 
@@ -110,37 +114,28 @@ async function excluirCaixa(id) {
 
     if (!confirm(`Excluir ${caixa.tipo} ${caixa.nome}? Isso não pode ser desfeito.`)) return;
 
-    try {
-        await NetworkRepository.removerNo(id);
-        map.closePopup();
-        store.remove('nos', id);
-        redeGraph.removeNode(portaInternaDaCaixa(caixa));
-        redeGraph.removeNode(id);
-    } catch (erro) {
+    // Some do mapa na hora; sem sinal, a exclusão fica na fila e sobe depois.
+    map.closePopup();
+    removerNoLocal(caixa);
+    NetworkRepository.removerNo(id).catch((erro) => {
         console.error('Erro ao excluir caixa:', erro);
-        alert(`Não foi possível excluir ${caixa.nome}: ${erro.message}`);
-    }
+        aplicarNo(caixa);
+        alert(`Não foi possível excluir ${caixa.nome}: ${mensagemErro(erro)}`);
+    });
 }
 
-async function excluirCabo(id) {
+function excluirCabo(id) {
     const cabo = store.get('cabos', id);
     if (!cabo) return;
     if (!confirm(`Excluir o cabo ${cabo.nome}? Isso não pode ser desfeito.`)) return;
 
-    try {
-        await NetworkRepository.removerCabo(id);
-        map.closePopup();
-        if (caboEmNavegacaoId === id) navegador.parar();
-        store.remove('cabos', id);
-        // Só desliga as caixas no grafo se nenhum outro cabo liga as duas.
-        const outroCaboIgual = store.all('cabos').some(c =>
-            (c.origemId === cabo.origemId && c.destinoId === cabo.destinoId) ||
-            (c.origemId === cabo.destinoId && c.destinoId === cabo.origemId));
-        if (!outroCaboIgual) redeGraph.disconnect(cabo.origemId, cabo.destinoId);
-    } catch (erro) {
+    map.closePopup();
+    removerCaboLocal(cabo);
+    NetworkRepository.removerCabo(id).catch((erro) => {
         console.error('Erro ao excluir cabo:', erro);
-        alert(`Não foi possível excluir ${cabo.nome}: ${erro.message}`);
-    }
+        aplicarCabo(cabo);
+        alert(`Não foi possível excluir ${cabo.nome}: ${mensagemErro(erro)}`);
+    });
 }
 
 // ---------- Navegação seguindo a fibra ----------
@@ -212,33 +207,122 @@ let origemFibra = null;
 let pontosIntermediarios = [];
 let linhaTemporaria = null;
 
-async function carregarRedeDoBanco() {
-    console.log("A sincronizar dados com o Firebase Firestore...");
-    try {
-        const dadosRede = await NetworkRepository.carregarRede?.() || { nos: [], cabos: [] };
-        
-        const nosSalvos = dadosRede.nos || await NetworkRepository.carregarNos?.() || [];
-        nosSalvos.forEach(dados => {
-            if (dados.tipo === 'CTO') {
-                const portaIn = `spl:${dados.nome}:in`;
-                redeGraph.connect(dados.id, portaIn, 'interno', 0);
-            } else {
-                const portaFusao = `ceo:${dados.nome}:bandeja:1`;
-                redeGraph.connect(dados.id, portaFusao, 'fusao', 0.1);
-            }
-            store.upsert('nos', dados);
-        });
+// ---------- Rede: aplicar no mapa e no grafo ----------
+// As mesmas funções servem para o que o próprio celular cria e para o que
+// chega de outro técnico pela sincronização.
 
-        const cabosSalvos = dadosRede.cabos || await NetworkRepository.carregarCabos?.() || [];
-        cabosSalvos.forEach(caboData => {
-            redeGraph.connect(caboData.origemId, caboData.destinoId, `cabo_${caboData.capacidadeFo}fo`, caboData.perdaDb);
-            store.upsert('cabos', caboData);
-        });
-
-        console.log(`Rede carregada com sucesso: ${nosSalvos.length} caixas e ${cabosSalvos.length} cabos.`);
-    } catch (e) {
-        console.error("Erro ao carregar rede do banco:", e);
+function aplicarNo(dados) {
+    if (dados.tipo === 'CTO') {
+        redeGraph.connect(dados.id, portaInternaDaCaixa(dados), 'interno', 0);
+    } else {
+        redeGraph.connect(dados.id, portaInternaDaCaixa(dados), 'fusao', 0.1);
     }
+    store.upsert('nos', dados);
+}
+
+function removerNoLocal(dados) {
+    store.remove('nos', dados.id);
+    redeGraph.removeNode(portaInternaDaCaixa(dados));
+    redeGraph.removeNode(dados.id);
+}
+
+function aplicarCabo(dados) {
+    redeGraph.connect(dados.origemId, dados.destinoId, `cabo_${dados.capacidadeFo}fo`, dados.perdaDb);
+    store.upsert('cabos', dados);
+}
+
+function removerCaboLocal(dados) {
+    if (caboEmNavegacaoId === dados.id) navegador.parar();
+    store.remove('cabos', dados.id);
+    // Só desliga as caixas no grafo se nenhum outro cabo liga as duas.
+    const outroCaboIgual = store.all('cabos').some(c =>
+        (c.origemId === dados.origemId && c.destinoId === dados.destinoId) ||
+        (c.origemId === dados.destinoId && c.destinoId === dados.origemId));
+    if (!outroCaboIgual) redeGraph.disconnect(dados.origemId, dados.destinoId);
+}
+
+function mensagemErro(erro) {
+    const codigo = erro?.cause?.code ?? erro?.code;
+    if (codigo === 'permission-denied') return 'seu acesso não permite alterar a rede.';
+    return erro?.message ?? 'erro desconhecido.';
+}
+
+// ---------- Sincronização em tempo real ----------
+const indicadorSync = document.getElementById('status-sync');
+const pendentes = new Set();
+let pararSincronizacao = null;
+
+function atualizarIndicadorSync() {
+    const online = navigator.onLine;
+    let estado = 'ok';
+    let texto = 'Tudo salvo';
+    if (!online) {
+        estado = 'offline';
+        texto = pendentes.size ? `Sem sinal · ${pendentes.size} alteração(ões) no celular` : 'Sem sinal';
+    } else if (pendentes.size) {
+        estado = 'enviando';
+        texto = 'Salvando…';
+    }
+    indicadorSync.dataset.estado = estado;
+    document.body.dataset.sync = estado; // cor da bolinha no botão da conta
+    indicadorSync.title = texto;
+    indicadorSync.setAttribute('aria-label', texto);
+    indicadorSync.querySelector('.sync-texto').textContent = texto;
+}
+window.addEventListener('online', atualizarIndicadorSync);
+window.addEventListener('offline', atualizarIndicadorSync);
+
+function iniciarSincronizacao(usuario) {
+    pararSincronizacao?.();
+    let primeiraResposta = true;
+    pararSincronizacao = NetworkRepository.observarRede({
+        onChange: ({ col, op, ent, pendente }) => {
+            if (primeiraResposta) {
+                primeiraResposta = false;
+                telaAcesso.esconder();
+            }
+            const chave = `${col}:${ent.id}`;
+            if (pendente) pendentes.add(chave); else pendentes.delete(chave);
+
+            if (op === 'remove') {
+                if (store.get(col, ent.id)) {
+                    col === 'nos' ? removerNoLocal(ent) : removerCaboLocal(ent);
+                }
+            } else {
+                // A mesma versão volta quando o servidor confirma: não redesenha à toa.
+                const atual = store.get(col, ent.id);
+                const mesmaVersao = atual && atual.rev === ent.rev && op === 'update';
+                if (!mesmaVersao) col === 'nos' ? aplicarNo(ent) : aplicarCabo(ent);
+            }
+            atualizarIndicadorSync();
+        },
+        onError: (erro) => {
+            console.error(erro);
+            const codigo = erro?.cause?.code;
+            if (codigo === 'permission-denied') {
+                pararSincronizacao?.();
+                pararSincronizacao = null;
+                limparRedeLocal();
+                telaAcesso.mostrar('negado', { email: usuario.email });
+            } else {
+                telaAcesso.mostrar('erro', { detalhe: 'Falha ao ler a rede. Verifique a internet e tente de novo.' });
+            }
+        }
+    });
+    // Rede vazia não dispara nenhuma mudança: libera a tela mesmo assim.
+    setTimeout(() => {
+        if (primeiraResposta && pararSincronizacao) {
+            primeiraResposta = false;
+            telaAcesso.esconder();
+        }
+    }, 4000);
+}
+
+function limparRedeLocal() {
+    navegador.parar();
+    for (const cabo of store.all('cabos')) removerCaboLocal(cabo);
+    for (const no of store.all('nos')) removerNoLocal(no);
+    pendentes.clear();
 }
 
 const menuManager = new MenuManager(
@@ -256,16 +340,12 @@ const menuManager = new MenuManager(
                 }
             });
 
-            if (novoNo.tipo === 'CTO') {
-                const portaIn = `spl:${novoNo.nome}:in`;
-                redeGraph.connect(novoNo.id, portaIn, 'interno', 0);
-            } else {
-                const portaFusao = `ceo:${novoNo.nome}:bandeja:1`;
-                redeGraph.connect(novoNo.id, portaFusao, 'fusao', 0.1);
-            }
-
-            store.upsert('nos', novoNo);
-            await NetworkRepository.salvarNo(novoNo);
+            aplicarNo(novoNo);
+            NetworkRepository.salvarNo(novoNo).catch((erro) => {
+                console.error('Erro ao salvar caixa:', erro);
+                removerNoLocal(novoNo);
+                alert(`Não foi possível salvar ${novoNo.nome}: ${mensagemErro(erro)}`);
+            });
         } catch (erroValidacao) {
             alert(erroValidacao.message);
             console.error(erroValidacao);
@@ -312,13 +392,15 @@ const menuManager = new MenuManager(
             status: 'planejado'
         };
 
-        store.upsert('cabos', novoCabo);
-        await NetworkRepository.salvarCabo(novoCabo);
-
-        redeGraph.connect(origem.caixa.id, destino.caixa.id, `cabo_${dadosCabo.capacidadeFo}fo`, resultadoOrcamento.perdaTotalDb);
-
+        aplicarCabo(novoCabo);
         limparEstadoFibra();
         menuManager.limparModo();
+
+        NetworkRepository.salvarCabo(novoCabo).catch((erro) => {
+            console.error('Erro ao salvar cabo:', erro);
+            removerCaboLocal(novoCabo);
+            alert(`Não foi possível salvar ${novoCabo.nome}: ${mensagemErro(erro)}`);
+        });
     }
 );
 
@@ -400,5 +482,53 @@ function limparEstadoFibra() {
     window.caixaDestinoPendente = null;
 }
 
-carregarRedeDoBanco();
+// ---------- Login ----------
+const telaAcesso = new TelaAcesso({
+    aoEntrar: () => entrarComGoogle().catch((erro) => {
+        console.error(erro);
+        telaAcesso.mostrar('erro', { detalhe: `Falha no login (${erro.code ?? erro.message}). Tente de novo.` });
+    }),
+    aoTentarDeNovo: () => {
+        const usuario = usuarioAtual;
+        if (!usuario) return;
+        telaAcesso.mostrar('carregando');
+        iniciarSincronizacao(usuario);
+    },
+    aoTrocarConta: () => sair()
+});
+
+const btnConta = document.getElementById('btn-conta');
+let usuarioAtual = null;
+
+btnConta.addEventListener('click', () => {
+    if (!usuarioAtual) return;
+    if (confirm(`Conectado como ${usuarioAtual.email}.\n\nSair da conta?`)) sair();
+});
+
+telaAcesso.mostrar('carregando');
+observarUsuario((usuario) => {
+    usuarioAtual = usuario;
+    if (!usuario) {
+        pararSincronizacao?.();
+        pararSincronizacao = null;
+        limparRedeLocal();
+        btnConta.hidden = true;
+        telaAcesso.mostrar('entrar');
+        return;
+    }
+    btnConta.hidden = false;
+    btnConta.querySelector('.conta-inicial').textContent = (usuario.displayName || usuario.email || '?').trim()[0].toUpperCase();
+    btnConta.setAttribute('aria-label', `Conta: ${usuario.email}`);
+    telaAcesso.mostrar('carregando');
+    iniciarSincronizacao(usuario);
+    atualizarIndicadorSync();
+});
+
 window.redeGraph = redeGraph;
+
+// App instalável e funcionando sem sinal
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((erro) => console.warn('Service worker não registrado:', erro));
+    });
+}

@@ -13,3 +13,7 @@ node_modules/
 dist/
 build/
 *.log
+
+# Cache local do Firebase CLI
+.firebase/
+firebase-debug.log
