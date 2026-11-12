@@ -130,3 +130,53 @@ export function formatarDistancia(metros) {
     if (metros < 1000) return `${Math.round(metros)} m`;
     return `${(metros / 1000).toFixed(1).replace('.', ',')} km`;
 }
+
+/**
+ * Rumo (graus a partir do norte, sentido horário) do trecho `indice` da rota,
+ * no sentido da navegação.
+ */
+export function rumoDoTrecho(rota, indice) {
+    const i = Math.max(0, Math.min(indice, rota.xy.length - 2));
+    const [ax, ay] = rota.xy[i];
+    const [bx, by] = rota.xy[i + 1];
+    return normalizarGraus((Math.atan2(bx - ax, by - ay) * 180) / Math.PI);
+}
+
+/** Rumo de um ponto a outro, os dois em [lat, lng], usando o plano da rota. */
+export function rumoEntre(rota, de, para) {
+    const [ax, ay] = rota.paraXY(de[0], de[1]);
+    const [bx, by] = rota.paraXY(para[0], para[1]);
+    return normalizarGraus((Math.atan2(bx - ax, by - ay) * 180) / Math.PI);
+}
+
+export function normalizarGraus(graus) {
+    return ((graus % 360) + 360) % 360;
+}
+
+/** Menor diferença entre dois rumos, com sinal (-180..180). */
+export function diferencaGraus(a, b) {
+    return ((b - a + 540) % 360) - 180;
+}
+
+/**
+ * Transforma uma curva de proximaCurva() em instrução: texto e rotação da
+ * seta (0 = em frente, positivo = direita).
+ */
+export function descreverManobra(curva) {
+    if (!curva) return { texto: 'Siga em frente', rotacao: 0 };
+    const sinal = curva.lado === 'direita' ? 1 : -1;
+    if (curva.angulo >= 135) return { texto: 'Faça o retorno', rotacao: 180 };
+    if (curva.angulo < 45) {
+        return { texto: `Vire levemente à ${curva.lado}`, rotacao: sinal * 45 };
+    }
+    return { texto: `Vire à ${curva.lado}`, rotacao: sinal * 90 };
+}
+
+/** Distância para ser falada: arredonda para não soar "137 metros". */
+export function distanciaFalada(metros) {
+    if (metros >= 1000) {
+        return `${(metros / 1000).toFixed(1).replace('.', ',').replace(',0', '')} quilômetros`;
+    }
+    const arredondado = metros >= 100 ? Math.round(metros / 50) * 50 : Math.max(10, Math.round(metros / 10) * 10);
+    return `${arredondado} metros`;
+}

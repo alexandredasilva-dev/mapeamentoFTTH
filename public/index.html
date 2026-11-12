@@ -213,86 +213,201 @@
             width: 100%;
         }
 
-        /* Painel de navegação pela fibra */
-        .painel-nav {
-            position: absolute;
-            left: 50%;
-            bottom: calc(16px + env(safe-area-inset-bottom));
-            transform: translateX(-50%);
-            z-index: 1000;
-            width: min(480px, calc(100% - 32px));
-            background: #fff;
-            border-radius: 16px;
-            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
-            padding: 14px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
+        /* ---------- Navegação pela fibra ---------- */
 
-        .painel-nav[hidden] {
+        /* Em navegação a tela é toda do mapa: some a barra de ferramentas */
+        body.navegando .top-bar {
             display: none;
         }
 
-        .nav-topo {
+        /* Cartão da próxima manobra (topo) */
+        .nav-manobra {
+            position: absolute;
+            top: calc(10px + env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            width: min(520px, calc(100% - 16px));
             display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 10px;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: 18px;
+            background: #0f7a3d;
+            color: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            transition: background-color 0.25s ease;
         }
 
-        .nav-titulo {
-            font-weight: 700;
-            font-size: 15px;
-            color: #222;
+        .nav-manobra[data-tipo="fora"] { background: #c62828; }
+        .nav-manobra[data-tipo="chegada"] { background: #1a56db; }
+        .nav-manobra[data-tipo="aguardando"] { background: #334155; }
+
+        .nav-manobra-icone {
+            flex: none;
+            width: 56px;
+            height: 56px;
+            transition: transform 0.3s ease;
         }
 
-        .nav-sub {
-            font-size: 12px;
-            color: #666;
+        .nav-manobra-icone svg {
+            width: 100%;
+            height: 100%;
+            display: block;
         }
 
-        .nav-metricas {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
+        .nav-manobra-info {
+            min-width: 0;
         }
 
-        .nav-metricas > div {
-            background: #f1f5fb;
-            border-radius: 10px;
-            padding: 8px 10px;
+        .nav-manobra-dist {
+            font-size: 34px;
+            font-weight: 800;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.5px;
+        }
+
+        .nav-manobra-dist:empty {
+            display: none;
+        }
+
+        .nav-manobra-texto {
+            margin-top: 4px;
+            font-size: 18px;
+            font-weight: 600;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+
+        /* Painel de baixo */
+        .painel-nav {
+            position: absolute;
+            left: 50%;
+            bottom: calc(10px + env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            z-index: 1000;
+            width: min(520px, calc(100% - 16px));
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+            padding: 14px 14px 12px;
             display: flex;
             flex-direction: column;
+            gap: 10px;
         }
 
-        .nav-valor {
-            font-size: 24px;
-            font-weight: 700;
-            color: #1a73e8;
+        .nav-resumo {
+            display: flex;
+            align-items: baseline;
+            gap: 14px;
+        }
+
+        .nav-resumo .nav-valor {
+            font-size: 26px;
+            font-weight: 800;
+            color: #0f172a;
             font-variant-numeric: tabular-nums;
         }
 
-        .nav-rotulo {
-            font-size: 12px;
-            color: #555;
+        .nav-resumo .nav-tempo {
+            color: #0f7a3d;
+        }
+
+        .nav-destino {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: -6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .nav-status {
             font-size: 13px;
             font-weight: 600;
-            padding: 8px 10px;
-            border-radius: 8px;
-            background: #e9ecef;
-            color: #333;
+            padding: 7px 10px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            color: #334155;
         }
 
-        .nav-status[data-tipo="ok"] { background: #e6f4ea; color: #1e7e34; }
+        .nav-status[data-tipo="ok"] { background: #e7f6ec; color: #166534; }
         .nav-status[data-tipo="aviso"] { background: #fff4e5; color: #8a5300; }
         .nav-status[data-tipo="erro"] { background: #fdecea; color: #b02a37; }
 
-        #nav-recentralizar {
-            align-self: center;
+        .nav-ir-cabo {
+            width: 100%;
+            justify-content: center;
+            min-height: 48px;
+            font-size: 15px;
+            background: #0f172a;
+            border-radius: 12px;
+        }
+
+        .nav-acoes {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-icone {
+            flex: none;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: none;
+            background: #eef2f7;
+            color: #0f172a;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-icone svg {
+            width: 26px;
+            height: 26px;
+        }
+
+        .btn-icone.ativo {
+            background: #dbe8fd;
+            color: #1a56db;
+        }
+
+        .btn-icone:disabled {
+            opacity: 0.4;
+        }
+
+        /* Voz desligada: troca o alto-falante pelo riscado */
+        .btn-icone .som-off { display: none; }
+        .btn-icone.desligado .som-on { display: none; }
+        .btn-icone.desligado .som-off { display: block; }
+
+        .nav-parar {
+            flex: 1;
+            justify-content: center;
+            min-height: 52px;
+            font-size: 16px;
+            border-radius: 26px;
+        }
+
+        /* Seta do técnico no mapa */
+        .nav-usuario {
+            background: none;
+            border: none;
+        }
+
+        .nav-usuario-seta {
+            width: 40px;
+            height: 40px;
+            transition: transform 0.3s ease;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+        }
+
+        .nav-usuario-seta svg {
+            display: block;
         }
 
         /* ---------- Celular ---------- */
@@ -343,8 +458,7 @@
 
             .popup-nav .btn,
             .popup-excluir,
-            .modal .btn,
-            .painel-nav .btn {
+            .modal .btn {
                 min-height: 44px;
                 font-size: 14px;
                 justify-content: center;
@@ -368,9 +482,12 @@
                 flex: 1;
             }
 
-            .painel-nav {
-                width: calc(100% - 16px);
-                bottom: calc(8px + env(safe-area-inset-bottom));
+            .nav-manobra-dist {
+                font-size: 30px;
+            }
+
+            .nav-manobra-texto {
+                font-size: 17px;
             }
         }
     </style>
@@ -390,27 +507,45 @@
     <!-- MAPA -->
     <div id="map"></div>
 
-    <!-- PAINEL DE NAVEGAÇÃO PELA FIBRA -->
+    <!-- NAVEGAÇÃO PELA FIBRA: cartão da próxima manobra -->
+    <div id="nav-manobra" class="nav-manobra" data-tipo="aguardando" hidden>
+        <div id="nav-manobra-icone" class="nav-manobra-icone"></div>
+        <div class="nav-manobra-info">
+            <div id="nav-manobra-dist" class="nav-manobra-dist"></div>
+            <div id="nav-manobra-texto" class="nav-manobra-texto"></div>
+        </div>
+    </div>
+
+    <!-- NAVEGAÇÃO PELA FIBRA: painel de baixo -->
     <div id="painel-nav" class="painel-nav" hidden>
-        <div class="nav-topo">
-            <div>
-                <div id="nav-titulo" class="nav-titulo"></div>
-                <div id="nav-destino" class="nav-sub"></div>
-            </div>
-            <button id="nav-parar" class="btn btn-danger" type="button">Parar</button>
+        <div class="nav-resumo">
+            <span id="nav-tempo" class="nav-valor nav-tempo">–</span>
+            <span id="nav-restante" class="nav-valor">–</span>
         </div>
-        <div class="nav-metricas">
-            <div>
-                <span id="nav-restante" class="nav-valor">–</span>
-                <span class="nav-rotulo">até o destino</span>
-            </div>
-            <div>
-                <span id="nav-curva" class="nav-valor">–</span>
-                <span id="nav-curva-rotulo" class="nav-rotulo">próxima curva</span>
-            </div>
-        </div>
+        <div id="nav-destino" class="nav-destino"></div>
         <div id="nav-status" class="nav-status" role="status" aria-live="polite"></div>
-        <button id="nav-recentralizar" class="btn" type="button" hidden>📍 Recentralizar</button>
+        <button id="nav-ir-cabo" class="btn nav-ir-cabo" type="button" hidden></button>
+        <div class="nav-acoes">
+            <button id="nav-voz" class="btn-icone" type="button" aria-label="Silenciar voz">
+                <svg class="som-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>
+                </svg>
+                <svg class="som-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>
+                </svg>
+            </button>
+            <button id="nav-orientacao" class="btn-icone ativo" type="button" aria-label="Mapa girando com a direção. Tocar para norte para cima">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z" fill="currentColor"/>
+                </svg>
+            </button>
+            <button id="nav-recentralizar" class="btn-icone" type="button" aria-label="Recentralizar" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/>
+                </svg>
+            </button>
+            <button id="nav-parar" class="btn btn-danger nav-parar" type="button">Encerrar</button>
+        </div>
     </div>
 
     <!-- MODAL DE CADASTRO DE CAIXA -->
@@ -507,6 +642,9 @@
 
     <!-- Leaflet JS (Deve carregar ANTES dos plugins) -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Rotação do mapa (navegação com a direção para cima) -->
+    <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
     
     <!-- Módulo Principal ES6 -->
     <script type="module" src="./main.js"></script>

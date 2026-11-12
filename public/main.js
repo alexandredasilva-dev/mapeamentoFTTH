@@ -20,7 +20,13 @@ const map = L.map('map', {
     // Cabo é uma linha fina: no dedo, aceita toque a até 15 px da linha.
     renderer: L.canvas({ tolerance: ehCelular ? 15 : 5 }),
     // No celular o zoom é por pinça; os botões +/- só ocupariam espaço.
-    zoomControl: !ehCelular
+    zoomControl: !ehCelular,
+    // Rotação só pela navegação (direção para cima); o dedo não gira o mapa.
+    rotate: true,
+    bearing: 0,
+    touchRotate: false,
+    shiftKeyRotate: false,
+    rotateControl: false
 }).setView([-3.7319, -38.5267], 13);
 
 if (!ehCelular) map.zoomControl.setPosition('bottomright');
