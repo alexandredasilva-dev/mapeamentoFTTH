@@ -9,6 +9,7 @@ import { LeafletRenderer, conectarStoreAoRenderer } from './map/leaflet-renderer
 import { db } from './services/firebaseConfig.js';
 import { observarUsuario, entrarComGoogle, sair } from './services/auth.js';
 import { TelaAcesso } from './interface/TelaAcesso.js';
+import { BuscaEndereco } from './interface/BuscaEndereco.js';
 // **[NOVO]** Importação do motor de atenuação
 import { AttenuationEngine } from './domain/attenuation-engine.js';
 import { FiberNavigator } from './navigation/FiberNavigator.js';
@@ -50,13 +51,14 @@ const store = new NetworkStore();
 const NetworkRepository = criarNetworkRepository(db, 'rede-principal-01');
 
 const renderer = new LeafletRenderer(map, {
-    podeAbrirPopup: () => menuManager.modoAtivo === 'NAVEGACAO',
+    podeAbrirPopup: () => menuManager.modoAtivo === 'NAVEGACAO' && !movendo,
     criarPopup: (col, ent) => {
         if (col === 'nos') {
             const caixaObj = ent.tipo === 'CTO' 
                 ? new CTO(ent.id, ent.nome, ent.coords, ent.portasAtendimento)
                 : new CEO(ent.id, ent.nome, ent.coords, ent.qtdFusoes);
             const conteudo = caixaObj.obterElementoPopup();
+            conteudo.appendChild(criarBotaoEditar(`Editar ${ent.tipo}`, () => menuManager.abrirEdicaoCaixa(store.get('nos', ent.id))));
             conteudo.appendChild(criarBotaoExcluir(`Excluir ${ent.tipo}`, () => excluirCaixa(ent.id)));
             return conteudo;
         } else {
@@ -76,6 +78,7 @@ const renderer = new LeafletRenderer(map, {
                 Perda Total Estimada: <b>${orcamentoCabo.perdaTotalDb} dB</b>
             `;
             tempDiv.appendChild(criarBotoesNavegacao(ent));
+            tempDiv.appendChild(criarBotaoEditar('Editar cabo', () => menuManager.abrirEdicaoCabo(store.get('cabos', ent.id))));
             tempDiv.appendChild(criarBotaoExcluir('Excluir Cabo', () => excluirCabo(ent.id)));
             return tempDiv;
         }
@@ -83,6 +86,79 @@ const renderer = new LeafletRenderer(map, {
 });
 
 conectarStoreAoRenderer(store, renderer);
+
+// ---------- Edição de caixas e cabos ----------
+function criarBotaoEditar(rotulo, aoClicar) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'btn popup-editar';
+    botao.textContent = `✏️ ${rotulo}`;
+    botao.addEventListener('click', () => {
+        map.closePopup();
+        aoClicar();
+    });
+    return botao;
+}
+
+/** Metragem e perda de um cabo a partir do trajeto e da capacidade. */
+function medirCabo(rota, capacidadeFo) {
+    let metragem = 0;
+    for (let i = 0; i < rota.length - 1; i++) {
+        metragem += L.latLng(rota[i]).distanceTo(L.latLng(rota[i + 1]));
+    }
+    const orcamento = attenuationEngine.calcularOrcamentoPotencia(
+        [{ comprimento: metragem }],
+        { wavelength: 1310, numFusoes: 2, tipoSplitter: capacidadeFo > 8 ? '1:16' : '1:8' }
+    );
+    return { metragem, perdaDb: orcamento.perdaTotalDb };
+}
+
+function aplicarNoEditado(novo, antigo) {
+    // A porta interna leva o nome da caixa: tira a antiga antes de religar.
+    redeGraph.removeNode(portaInternaDaCaixa(antigo));
+    aplicarNo(novo);
+    // Popups dos cabos mostram o nome das caixas ("Navegar até…"): redesenha.
+    if (novo.nome !== antigo.nome) {
+        for (const c of store.all('cabos')) {
+            if (c.origemId === novo.id || c.destinoId === novo.id) store.upsert('cabos', c);
+        }
+    }
+}
+
+/** Aplica na hora e salva; se o banco recusar, volta como estava. */
+function salvarEdicao(col, novo, antigo) {
+    const aplicar = col === 'nos' ? aplicarNoEditado : aplicarCabo;
+    const salvar = col === 'nos' ? NetworkRepository.salvarNo : NetworkRepository.salvarCabo;
+    aplicar(novo, antigo);
+    salvar(novo).catch((erro) => {
+        console.error('Erro ao salvar edição:', erro);
+        aplicar(antigo, novo);
+        alert(`Não foi possível salvar ${antigo.nome}: ${mensagemErro(erro)}`);
+    });
+}
+
+function salvarEdicaoCaixa(dados) {
+    const atual = store.get('nos', dados.id);
+    if (!atual) return;
+    const novo = { ...atual, nome: dados.nome.trim() };
+    if (atual.tipo === 'CTO') novo.portasAtendimento = dados.portasAtendimento;
+    else novo.qtdFusoes = dados.qtdFusoes;
+    salvarEdicao('nos', novo, atual);
+}
+
+function salvarEdicaoCabo(dados) {
+    const atual = store.get('cabos', dados.id);
+    if (!atual) return;
+    const novo = {
+        ...atual,
+        nome: dados.nome,
+        capacidadeFo: dados.capacidadeFo,
+        sobraA: dados.sobraA,
+        sobraB: dados.sobraB,
+        ...medirCabo(atual.rota, dados.capacidadeFo)
+    };
+    salvarEdicao('cabos', novo, atual);
+}
 
 // ---------- Exclusão de caixas e cabos ----------
 function criarBotaoExcluir(rotulo, aoClicar) {
@@ -328,6 +404,10 @@ function limparRedeLocal() {
 
 const menuManager = new MenuManager(
     async (dadosCaixa) => {
+        if (dadosCaixa.id) {
+            salvarEdicaoCaixa(dadosCaixa);
+            return;
+        }
         try {
             const coords = [dadosCaixa.lat, dadosCaixa.lng];
             const novoNo = criarNo({
@@ -353,6 +433,10 @@ const menuManager = new MenuManager(
         }
     },
     async (dadosCabo) => {
+        if (dadosCabo.id) {
+            salvarEdicaoCabo(dadosCabo);
+            return;
+        }
         if (!origemFibra || !window.caixaDestinoPendente) return;
 
         const origem = origemFibra;
@@ -366,19 +450,7 @@ const menuManager = new MenuManager(
             [coordsDestino.lat, coordsDestino.lng]
         ];
 
-        let distanciaTotalMetros = 0;
-        for (let i = 0; i < rotaCompleta.length - 1; i++) {
-            const p1 = L.latLng(rotaCompleta[i]);
-            const p2 = L.latLng(rotaCompleta[i + 1]);
-            distanciaTotalMetros += p1.distanceTo(p2);
-        }
-
-        // **[ATUALIZADO]** Utilizando o AttenuationEngine para calcular perda e orçamento exato do cabo
-        const tipoSplitterConfig = dadosCabo.capacidadeFo > 8 ? '1:16' : '1:8';
-        const resultadoOrcamento = attenuationEngine.calcularOrcamentoPotencia(
-            [{ comprimento: distanciaTotalMetros }],
-            { wavelength: 1310, numFusoes: 2, tipoSplitter: tipoSplitterConfig }
-        );
+        const medidas = medirCabo(rotaCompleta, dadosCabo.capacidadeFo);
 
         const caboId = crypto.randomUUID();
         const novoCabo = {
@@ -388,8 +460,10 @@ const menuManager = new MenuManager(
             origemId: origem.caixa.id,
             destinoId: destino.caixa.id,
             rota: rotaCompleta,
-            metragem: distanciaTotalMetros,
-            perdaDb: resultadoOrcamento.perdaTotalDb,
+            metragem: medidas.metragem,
+            perdaDb: medidas.perdaDb,
+            sobraA: dadosCabo.sobraA,
+            sobraB: dadosCabo.sobraB,
             status: 'planejado'
         };
 
@@ -406,6 +480,10 @@ const menuManager = new MenuManager(
 );
 
 map.on('click', (e) => {
+    if (movendo) {
+        movendo.marker.setLatLng(e.latlng);
+        return;
+    }
     if (menuManager.modoAtivo === 'CAIXAS') {
         menuManager.abrirModalCaixa(e.latlng.lat, e.latlng.lng);
     } else if (menuManager.modoAtivo === 'FIBRAS' && trancandoFibraAtivo) {
@@ -430,6 +508,10 @@ function tratarCliqueElemento(caixa, marker) {
     } else {
         if (origemFibra.caixa.id === caixa.id) {
             avisarTracado('Escolha uma caixa diferente da origem');
+            return;
+        }
+        if (refazendoCaboId) {
+            concluirRefazerTrajeto(caixa, marker);
             return;
         }
         window.caixaDestinoPendente = { caixa, marker };
@@ -487,8 +569,137 @@ function limparEstadoFibra() {
         linhaTemporaria = null;
     }
     window.caixaDestinoPendente = null;
+    refazendoCaboId = null;
     atualizarInstrucaoTracado();
 }
+
+// ---------- Refazer o trajeto de um cabo ----------
+let refazendoCaboId = null;
+
+function iniciarRefazerTrajeto(caboId) {
+    const cabo = store.get('cabos', caboId);
+    const origem = cabo && store.get('nos', cabo.origemId);
+    const marker = cabo && renderer.layers.nos.get(cabo.origemId);
+    if (!cabo || !origem || !marker || !store.get('nos', cabo.destinoId)) {
+        alert('Não dá para refazer o trajeto: uma das caixas deste cabo não existe mais.');
+        return;
+    }
+    map.closePopup();
+    if (menuManager.modoAtivo !== 'FIBRAS') menuManager.alternarModo('FIBRAS');
+    else limparEstadoFibra();
+
+    refazendoCaboId = caboId;
+    origemFibra = { caixa: { id: origem.id, nome: origem.nome }, marker };
+    trancandoFibraAtivo = true;
+    pontosIntermediarios = [];
+    marker.getElement()?.classList.add('ftth-marker--origem');
+    atualizarLinhaTemporaria();
+    atualizarInstrucaoTracado();
+}
+
+function concluirRefazerTrajeto(caixa, marker) {
+    const cabo = store.get('cabos', refazendoCaboId);
+    if (!cabo) {
+        limparEstadoFibra();
+        menuManager.limparModo();
+        return;
+    }
+    if (caixa.id !== cabo.destinoId) {
+        avisarTracado(`Termine na caixa ${nomeDaCaixa(cabo.destinoId, 'de destino')}`);
+        return;
+    }
+    const inicio = origemFibra.marker.getLatLng();
+    const fim = marker.getLatLng();
+    const rota = [
+        [inicio.lat, inicio.lng],
+        ...pontosIntermediarios.map((p) => [p.lat, p.lng]),
+        [fim.lat, fim.lng]
+    ];
+    limparEstadoFibra();
+    menuManager.limparModo();
+    salvarEdicao('cabos', { ...cabo, rota, ...medirCabo(rota, cabo.capacidadeFo) }, cabo);
+}
+
+// ---------- Mover caixa ----------
+const acoesMover = document.getElementById('acoes-mover');
+let movendo = null; // { id, original: [lat, lng], marker }
+
+function iniciarMoverCaixa(id) {
+    const caixa = store.get('nos', id);
+    const marker = renderer.layers.nos.get(id);
+    if (!caixa || !marker) return;
+    if (movendo) cancelarMoverCaixa();
+    map.closePopup();
+    menuManager.limparModo();
+
+    movendo = { id, original: [...caixa.coords], marker };
+    marker.getElement()?.classList.add('ftth-marker--origem');
+    marker.dragging?.enable();
+    acoesMover.hidden = false;
+    menuManager.mostrarInstrucao(`Movendo ${caixa.nome}: toque no lugar certo (ou arraste o pino) e confirme`);
+}
+
+function encerrarMover() {
+    movendo.marker.dragging?.disable();
+    movendo.marker.getElement()?.classList.remove('ftth-marker--origem');
+    movendo = null;
+    acoesMover.hidden = true;
+    menuManager.limparModo();
+}
+
+function cancelarMoverCaixa() {
+    if (!movendo) return;
+    movendo.marker.setLatLng(movendo.original);
+    encerrarMover();
+}
+
+function confirmarMoverCaixa() {
+    if (!movendo) return;
+    const { lat, lng } = movendo.marker.getLatLng();
+    const id = movendo.id;
+    encerrarMover();
+
+    const atual = store.get('nos', id);
+    if (!atual) return;
+    salvarEdicao('nos', { ...atual, coords: [lat, lng] }, atual);
+
+    // As pontas dos cabos ligados acompanham a caixa.
+    for (const cabo of store.all('cabos')) {
+        if (cabo.origemId !== id && cabo.destinoId !== id) continue;
+        const rota = cabo.rota.map((p) => [...p]);
+        if (cabo.origemId === id) rota[0] = [lat, lng];
+        if (cabo.destinoId === id) rota[rota.length - 1] = [lat, lng];
+        salvarEdicao('cabos', { ...cabo, rota, ...medirCabo(rota, cabo.capacidadeFo) }, cabo);
+    }
+}
+
+document.getElementById('btn-mover-confirmar').addEventListener('click', confirmarMoverCaixa);
+document.getElementById('btn-mover-cancelar').addEventListener('click', cancelarMoverCaixa);
+document.getElementById('btn-mover-gps').addEventListener('click', () => {
+    if (!movendo) return;
+    if (!('geolocation' in navigator) || !window.isSecureContext) {
+        alert('O GPS só funciona em HTTPS e em navegadores com localização.');
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+            if (!movendo) return;
+            const ponto = [coords.latitude, coords.longitude];
+            movendo.marker.setLatLng(ponto);
+            map.setView(ponto, Math.max(map.getZoom(), 18));
+        },
+        () => alert('Não foi possível obter a sua localização.'),
+        { enableHighAccuracy: true, timeout: 15000 }
+    );
+});
+
+// ---------- Busca de endereço ----------
+const buscaEndereco = new BuscaEndereco(map, {
+    aoAdicionarCaixa: (lat, lng) => {
+        if (menuManager.modoAtivo !== 'CAIXAS') menuManager.alternarModo('CAIXAS');
+        menuManager.abrirModalCaixa(lat, lng);
+    }
+});
 
 // ---------- Barra de instruções do traçado ----------
 const acoesTracado = document.getElementById('acoes-tracado');
@@ -506,6 +717,11 @@ function atualizarInstrucaoTracado() {
     }
     const n = pontosIntermediarios.length;
     const pontos = n ? ` · ${n} ponto${n > 1 ? 's' : ''}` : '';
+    const caboRefeito = refazendoCaboId && store.get('cabos', refazendoCaboId);
+    if (caboRefeito) {
+        menuManager.mostrarInstrucao(`Refazendo ${caboRefeito.nome}${pontos} · toque nas esquinas a partir de ${origemFibra.caixa.nome} e por último em ${nomeDaCaixa(caboRefeito.destinoId, 'destino')}`);
+        return;
+    }
     menuManager.mostrarInstrucao(`Origem: ${origemFibra.caixa.nome}${pontos} · toque nas esquinas e por último na caixa de destino`);
 }
 
@@ -530,8 +746,13 @@ document.getElementById('btn-cancelar-tracado').addEventListener('click', () => 
     menuManager.limparModo();
 });
 
+menuManager.aoMoverCaixa = iniciarMoverCaixa;
+menuManager.aoRefazerTrajeto = iniciarRefazerTrajeto;
+
 // Sair do modo Fibra (ou trocar de modo) descarta o traçado pela metade.
 menuManager.aoMudarModo((modo) => {
+    if (modo !== 'NAVEGACAO' && movendo) cancelarMoverCaixa();
+    if (modo !== 'NAVEGACAO') buscaEndereco.fechar();
     if (modo !== 'FIBRAS' && (origemFibra || pontosIntermediarios.length)) limparEstadoFibra();
     map.closePopup();
     atualizarInstrucaoTracado();

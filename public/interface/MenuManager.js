@@ -31,6 +31,15 @@ export class MenuManager {
         this.btnSalvarFibra = document.getElementById('btn-salvar-fibra');
         this.btnCancelarFibra = document.getElementById('btn-cancelar-fibra');
 
+        // Edição: os mesmos formulários servem para criar e para editar
+        this.tituloCaixa = this.modalCaixa.querySelector('h3');
+        this.tituloFibra = this.modalFibra.querySelector('h3');
+        this.btnMoverCaixa = document.getElementById('btn-mover-caixa');
+        this.btnRefazerTrajeto = document.getElementById('btn-refazer-trajeto');
+        this.edicao = null; // { col: 'nos' | 'cabos', id }
+        this.aoMoverCaixa = null;
+        this.aoRefazerTrajeto = null;
+
         this.ouvintesModo = new Set();
         this.initEvents();
     }
@@ -58,6 +67,7 @@ export class MenuManager {
 
             if (this.onSalvarCaixa) {
                 this.onSalvarCaixa({
+                    id: this.edicao?.col === 'nos' ? this.edicao.id : undefined,
                     tipo: this.tipoCaixaSelect.value,
                     nome: nome,
                     lat: parseFloat(this.inputLat.value),
@@ -68,7 +78,19 @@ export class MenuManager {
             }
 
             this.fecharModais();
-            this.limparModo();
+            if (this.modoAtivo !== 'NAVEGACAO') this.limparModo();
+        });
+
+        this.btnMoverCaixa.addEventListener('click', () => {
+            const id = this.edicao?.id;
+            this.fecharModais();
+            if (id) this.aoMoverCaixa?.(id);
+        });
+
+        this.btnRefazerTrajeto.addEventListener('click', () => {
+            const id = this.edicao?.id;
+            this.fecharModais();
+            if (id) this.aoRefazerTrajeto?.(id);
         });
 
         this.btnCancelarCaixa.addEventListener('click', () => {
@@ -85,6 +107,7 @@ export class MenuManager {
 
             if (this.onSalvarFibra) {
                 this.onSalvarFibra({
+                    id: this.edicao?.col === 'cabos' ? this.edicao.id : undefined,
                     nome: nomeCabo,
                     capacidadeFo: parseInt(this.inputCapacidadeFo.value) || 12,
                     sobraA: parseFloat(this.inputSobraA.value) || 0,
@@ -157,5 +180,48 @@ export class MenuManager {
     fecharModais() {
         this.modalCaixa.style.display = 'none';
         this.modalFibra.style.display = 'none';
+        // Volta os formulários ao modo "cadastrar"
+        this.edicao = null;
+        this.tipoCaixaSelect.disabled = false;
+        this.tituloCaixa.textContent = 'Cadastrar Caixa FTTH';
+        this.btnSalvarCaixa.textContent = 'Salvar Caixa';
+        this.btnMoverCaixa.hidden = true;
+        this.tituloFibra.textContent = 'Cadastrar Cabo de Fibra';
+        this.btnSalvarFibra.textContent = 'Salvar Cabo';
+        this.btnRefazerTrajeto.hidden = true;
+    }
+
+    /** Abre o formulário da caixa já preenchido, para editar. */
+    abrirEdicaoCaixa(ent) {
+        if (!ent) return;
+        this.fecharModais();
+        this.edicao = { col: 'nos', id: ent.id };
+        this.tipoCaixaSelect.value = ent.tipo;
+        this.tipoCaixaSelect.dispatchEvent(new Event('change'));
+        this.tipoCaixaSelect.disabled = true; // trocar CTO<->CEO muda a rede; melhor excluir e criar
+        this.inputNome.value = ent.nome ?? '';
+        this.inputPortas.value = String(ent.portasAtendimento ?? 16);
+        this.inputFusoes.value = ent.qtdFusoes ?? 48;
+        this.inputLat.value = ent.coords?.[0] ?? '';
+        this.inputLng.value = ent.coords?.[1] ?? '';
+        this.tituloCaixa.textContent = `Editar ${ent.tipo}`;
+        this.btnSalvarCaixa.textContent = 'Salvar alterações';
+        this.btnMoverCaixa.hidden = false;
+        this.modalCaixa.style.display = 'block';
+    }
+
+    /** Abre o formulário do cabo já preenchido, para editar. */
+    abrirEdicaoCabo(ent) {
+        if (!ent) return;
+        this.fecharModais();
+        this.edicao = { col: 'cabos', id: ent.id };
+        this.inputIdentificacaoCabo.value = ent.nome ?? '';
+        this.inputCapacidadeFo.value = String(ent.capacidadeFo ?? 12);
+        this.inputSobraA.value = ent.sobraA ?? 15;
+        this.inputSobraB.value = ent.sobraB ?? 15;
+        this.tituloFibra.textContent = 'Editar cabo';
+        this.btnSalvarFibra.textContent = 'Salvar alterações';
+        this.btnRefazerTrajeto.hidden = false;
+        this.modalFibra.style.display = 'block';
     }
 }

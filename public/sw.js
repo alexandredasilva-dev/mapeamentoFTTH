@@ -6,7 +6,7 @@
 // - Mapa (OpenStreetMap): guarda os pedaços já vistos, com limite.
 // - Firebase/Google: não mexe (o Firestore tem o próprio cache offline).
 
-const VERSAO = 'v1';
+const VERSAO = 'v2';
 const CACHE_APP = `app-${VERSAO}`;
 const CACHE_CDN = `cdn-${VERSAO}`;
 const CACHE_MAPA = 'mapa-v1';
@@ -27,6 +27,7 @@ const ARQUIVOS_APP = [
     './domain/store.js',
     './interface/MenuManager.js',
     './interface/TelaAcesso.js',
+    './interface/BuscaEndereco.js',
     './map/leaflet-renderer.js',
     './navigation/FiberNavigator.js',
     './navigation/geometria-rota.js',

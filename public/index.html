@@ -420,6 +420,163 @@
             display: block;
         }
 
+        /* ---------- Edição ---------- */
+        .popup-editar {
+            width: 100%;
+            justify-content: center;
+            margin-top: 8px;
+            background: #334155;
+        }
+
+        .popup-editar:hover {
+            background: #1e293b;
+        }
+
+        .modal-extra {
+            margin-top: 10px;
+        }
+
+        .modal-extra:empty,
+        .modal-extra:has(> [hidden]:only-child) {
+            display: none;
+        }
+
+        .btn-secundario {
+            width: 100%;
+            justify-content: center;
+            min-height: 44px;
+            background: #eef2f7;
+            color: #0f172a;
+        }
+
+        .btn-secundario:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-ok {
+            background: #16a34a;
+        }
+
+        .btn-ok:hover {
+            background: #15803d;
+        }
+
+        /* ---------- Busca de endereço ---------- */
+        .painel-busca {
+            flex-basis: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-busca {
+            display: flex;
+            gap: 6px;
+            align-items: stretch;
+        }
+
+        .form-busca input {
+            flex: 1;
+            min-width: 0;
+            min-height: 44px;
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 16px; /* 16px evita o zoom automático do iPhone */
+        }
+
+        .form-busca .btn {
+            border-radius: 10px;
+            justify-content: center;
+        }
+
+        .btn-fechar-busca {
+            width: 44px;
+            border: none;
+            border-radius: 10px;
+            background: #eef2f7;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .status-busca {
+            font-size: 13px;
+            color: #475569;
+            padding: 0 4px;
+        }
+
+        .resultados-busca {
+            list-style: none;
+            max-height: min(50vh, 360px);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .resultados-busca:empty {
+            display: none;
+        }
+
+        .resultado-busca {
+            width: 100%;
+            text-align: left;
+            border: none;
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 10px 12px;
+            min-height: 48px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            cursor: pointer;
+        }
+
+        .resultado-busca strong {
+            font-size: 15px;
+            color: #0f172a;
+        }
+
+        .resultado-busca span {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .resultado-busca:active {
+            background: #e2e8f0;
+        }
+
+        .marcador-busca {
+            background: none;
+            border: none;
+        }
+
+        .marcador-busca-ponto {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #dc2626;
+            border: 3px solid #fff;
+            box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35);
+        }
+
+        .popup-busca {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 240px;
+        }
+
+        .popup-busca-dica {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .popup-busca .btn {
+            justify-content: center;
+            min-height: 44px;
+        }
+
         /* ---------- Traçado de fibra ---------- */
         .acoes-tracado {
             display: flex;
@@ -588,7 +745,8 @@
                 padding: 6px;
                 gap: 6px;
                 display: grid;
-                grid-template-columns: repeat(4, 1fr) 40px;
+                grid-template-columns: repeat(5, 1fr) 40px;
+                gap: 5px;
                 align-items: center;
             }
 
@@ -617,7 +775,8 @@
 
             /* No modo padrão o status não diz nada útil; nos outros modos ele
                traz a instrução ("Clique no mapa"), então aparece. */
-            .acoes-tracado {
+            .acoes-tracado,
+            .painel-busca {
                 grid-column: 1 / -1;
             }
 
@@ -631,6 +790,7 @@
             }
 
             .popup-nav .btn,
+            .popup-editar,
             .popup-excluir,
             .modal .btn {
                 min-height: 44px;
@@ -673,10 +833,26 @@
         <button id="btn-caixas" class="btn"><span class="icone">📦</span><span class="rotulo-longo">Adicionar Caixa</span><span class="rotulo-curto">Caixa</span></button>
         <button id="btn-fibras" class="btn"><span class="icone">🧵</span><span class="rotulo-longo">Traçar Fibra</span><span class="rotulo-curto">Fibra</span></button>
         <button id="btn-concluir-fibra" class="btn btn-ativo" style="display: none; background-color: #28a745;">✅ Finalizar Cabo</button>
+        <button id="btn-busca" class="btn" type="button" aria-label="Buscar endereço"><span class="icone">🔎</span><span class="rotulo-longo">Buscar Endereço</span><span class="rotulo-curto">Buscar</span></button>
         <button id="btn-gps" class="btn"><span class="icone">🎯</span><span class="rotulo-longo">Minha Posição</span><span class="rotulo-curto">Posição</span></button>
         <button id="btn-navegacao" class="btn"><span class="icone">🧭</span><span class="rotulo-longo">Iniciar Navegação</span><span class="rotulo-curto">Navegar</span></button>
         <button id="btn-conta" class="btn-conta" type="button" aria-label="Conta" hidden><span class="conta-inicial">?</span></button>
         <span id="status-modo" data-modo="NAVEGACAO">Modo: Navegação</span>
+        <div id="painel-busca" class="painel-busca" hidden>
+            <form id="form-busca" class="form-busca" role="search">
+                <input id="campo-busca" type="search" enterkeyhint="search" autocomplete="off"
+                       placeholder="Rua, número, bairro…" aria-label="Endereço ou rua">
+                <button class="btn" type="submit">Buscar</button>
+                <button id="fechar-busca" class="btn-fechar-busca" type="button" aria-label="Fechar busca">✕</button>
+            </form>
+            <div id="status-busca" class="status-busca" role="status" aria-live="polite" hidden></div>
+            <ul id="resultados-busca" class="resultados-busca"></ul>
+        </div>
+        <div id="acoes-mover" class="acoes-tracado" hidden>
+            <button id="btn-mover-gps" class="btn" type="button">📍 Minha posição</button>
+            <button id="btn-mover-confirmar" class="btn btn-ok" type="button">Confirmar</button>
+            <button id="btn-mover-cancelar" class="btn btn-danger" type="button">Cancelar</button>
+        </div>
         <div id="acoes-tracado" class="acoes-tracado" hidden>
             <button id="btn-desfazer-ponto" class="btn" type="button" disabled>↶ Desfazer ponto</button>
             <button id="btn-cancelar-tracado" class="btn btn-danger" type="button">Cancelar cabo</button>
@@ -804,6 +980,9 @@
                 <button id="btn-cancelar" class="btn btn-danger">Cancelar</button>
                 <button id="btn-salvar" class="btn">Salvar Caixa</button>
             </div>
+            <div class="modal-extra">
+                <button id="btn-mover-caixa" class="btn btn-secundario" type="button" hidden>📍 Mover caixa no mapa</button>
+            </div>
         </div>
     </div>
 
@@ -844,6 +1023,9 @@
             <div class="modal-actions">
                 <button id="btn-cancelar-fibra" class="btn btn-danger">Cancelar</button>
                 <button id="btn-salvar-fibra" class="btn">Salvar Cabo</button>
+            </div>
+            <div class="modal-extra">
+                <button id="btn-refazer-trajeto" class="btn btn-secundario" type="button" hidden>🧵 Refazer trajeto no mapa</button>
             </div>
         </div>
     </div>
