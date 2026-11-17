@@ -26,9 +26,12 @@ const ESTILOS_CAIXA = {
 };
 
 export class LeafletRenderer {
-    constructor(map, { criarPopup }) {
+    constructor(map, { criarPopup, podeAbrirPopup = () => true }) {
         this.map = map;
         this.criarPopup = criarPopup;
+        // Nos modos de edição (adicionar caixa, traçar fibra) o toque numa
+        // caixa ou cabo é uma ação, não um pedido para ver detalhes.
+        this.podeAbrirPopup = podeAbrirPopup;
         // Grupo de camadas padrão do Leaflet (nativo e seguro, sem plugins)
         this.cluster = L.layerGroup().addTo(map);
         
@@ -94,10 +97,14 @@ export class LeafletRenderer {
 
         if (this.criarPopup) {
             marker.bindPopup(this.criarPopup('nos', ent));
+            // Quem decide abrir o popup é o clique abaixo, não o Leaflet.
+            marker.off('click', marker._openPopup);
         }
 
         marker.on('click', () => {
+            const podeAbrir = this.podeAbrirPopup('nos', ent);
             this._onFeatureClickListeners.forEach(fn => fn({ col: 'nos', id, ent }));
+            if (podeAbrir && marker.getPopup()) marker.openPopup();
         });
 
         this.cluster.addLayer(marker);
@@ -145,6 +152,10 @@ export class LeafletRenderer {
 
         if (this.criarPopup) {
             polyline.bindPopup(this.criarPopup('cabos', ent));
+            polyline.off('click', polyline._openPopup);
+            polyline.on('click', (e) => {
+                if (this.podeAbrirPopup('cabos', ent)) polyline.openPopup(e.latlng);
+            });
         }
 
         this.layers.cabos.set(id, polyline);

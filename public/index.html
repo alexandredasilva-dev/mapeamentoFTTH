@@ -420,6 +420,30 @@
             display: block;
         }
 
+        /* ---------- Traçado de fibra ---------- */
+        .acoes-tracado {
+            display: flex;
+            gap: 8px;
+            flex-basis: 100%;
+        }
+
+        .acoes-tracado .btn {
+            flex: 1;
+            justify-content: center;
+            min-height: 44px;
+            font-size: 14px;
+        }
+
+        .acoes-tracado .btn:disabled {
+            opacity: 0.45;
+        }
+
+        /* Caixa escolhida como origem do cabo */
+        .ftth-marker--origem svg {
+            transform: scale(1.25);
+            filter: drop-shadow(0 0 6px #22c55e) drop-shadow(0 0 2px #22c55e);
+        }
+
         /* ---------- Conta, sincronização e tela de acesso ---------- */
         .btn-conta {
             width: 40px;
@@ -593,6 +617,10 @@
 
             /* No modo padrão o status não diz nada útil; nos outros modos ele
                traz a instrução ("Clique no mapa"), então aparece. */
+            .acoes-tracado {
+                grid-column: 1 / -1;
+            }
+
             #status-modo {
                 grid-column: 1 / -1;
                 text-align: center;
@@ -649,6 +677,10 @@
         <button id="btn-navegacao" class="btn"><span class="icone">🧭</span><span class="rotulo-longo">Iniciar Navegação</span><span class="rotulo-curto">Navegar</span></button>
         <button id="btn-conta" class="btn-conta" type="button" aria-label="Conta" hidden><span class="conta-inicial">?</span></button>
         <span id="status-modo" data-modo="NAVEGACAO">Modo: Navegação</span>
+        <div id="acoes-tracado" class="acoes-tracado" hidden>
+            <button id="btn-desfazer-ponto" class="btn" type="button" disabled>↶ Desfazer ponto</button>
+            <button id="btn-cancelar-tracado" class="btn btn-danger" type="button">Cancelar cabo</button>
+        </div>
     </div>
 
     <!-- AVISO DE SINCRONIZAÇÃO (só aparece sem sinal ou salvando) -->

@@ -31,6 +31,7 @@ export class MenuManager {
         this.btnSalvarFibra = document.getElementById('btn-salvar-fibra');
         this.btnCancelarFibra = document.getElementById('btn-cancelar-fibra');
 
+        this.ouvintesModo = new Set();
         this.initEvents();
     }
 
@@ -113,6 +114,16 @@ export class MenuManager {
         this.atualizarUI();
     }
 
+    /** Chamado sempre que o modo muda (NAVEGACAO | CAIXAS | FIBRAS). */
+    aoMudarModo(fn) {
+        this.ouvintesModo.add(fn);
+    }
+
+    /** Texto de instrução no lugar do nome do modo. */
+    mostrarInstrucao(texto) {
+        this.statusModo.innerText = texto;
+    }
+
     atualizarUI() {
         this.btnCaixas.classList.remove('ativo');
         this.btnFibras.classList.remove('ativo');
@@ -120,13 +131,14 @@ export class MenuManager {
 
         if (this.modoAtivo === 'CAIXAS') {
             this.btnCaixas.classList.add('ativo');
-            this.statusModo.innerText = 'Modo: Adicionar Caixa (Clique no mapa)';
+            this.statusModo.innerText = 'Toque no mapa onde fica a caixa';
         } else if (this.modoAtivo === 'FIBRAS') {
             this.btnFibras.classList.add('ativo');
-            this.statusModo.innerText = 'Modo: Traçar Fibra (Selecione 2 caixas)';
+            this.statusModo.innerText = 'Toque na caixa de origem do cabo';
         } else {
             this.statusModo.innerText = 'Modo: Navegação';
         }
+        this.ouvintesModo.forEach((fn) => fn(this.modoAtivo));
     }
 
     abrirModalCaixa(lat, lng) {

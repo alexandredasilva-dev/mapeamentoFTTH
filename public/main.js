@@ -50,6 +50,7 @@ const store = new NetworkStore();
 const NetworkRepository = criarNetworkRepository(db, 'rede-principal-01');
 
 const renderer = new LeafletRenderer(map, {
+    podeAbrirPopup: () => menuManager.modoAtivo === 'NAVEGACAO',
     criarPopup: (col, ent) => {
         if (col === 'nos') {
             const caixaObj = ent.tipo === 'CTO' 
@@ -410,20 +411,25 @@ map.on('click', (e) => {
     } else if (menuManager.modoAtivo === 'FIBRAS' && trancandoFibraAtivo) {
         pontosIntermediarios.push(e.latlng);
         atualizarLinhaTemporaria();
+        atualizarInstrucaoTracado();
     }
 });
 
 function tratarCliqueElemento(caixa, marker) {
     if (menuManager.modoAtivo !== 'FIBRAS') return;
 
+    // Sem alert(): no Android, um alerta no meio do toque deixa o mapa
+    // "grudado" no dedo e ele sai andando. Instruções vão na barra de cima.
     if (!origemFibra) {
         origemFibra = { caixa, marker };
         trancandoFibraAtivo = true;
         pontosIntermediarios = [];
-        alert(`Origem definida: ${caixa.nome}. Clique nas esquinas/ruas para contornar e depois clique na caixa de destino.`);
+        marker.getElement()?.classList.add('ftth-marker--origem');
+        navigator.vibrate?.(30);
+        atualizarInstrucaoTracado();
     } else {
         if (origemFibra.caixa.id === caixa.id) {
-            alert('Você não pode conectar uma caixa a ela mesma.');
+            avisarTracado('Escolha uma caixa diferente da origem');
             return;
         }
         window.caixaDestinoPendente = { caixa, marker };
@@ -472,6 +478,7 @@ function atualizarLinhaTemporaria() {
 }
 
 function limparEstadoFibra() {
+    origemFibra?.marker.getElement()?.classList.remove('ftth-marker--origem');
     trancandoFibraAtivo = false;
     origemFibra = null;
     pontosIntermediarios = [];
@@ -480,7 +487,55 @@ function limparEstadoFibra() {
         linhaTemporaria = null;
     }
     window.caixaDestinoPendente = null;
+    atualizarInstrucaoTracado();
 }
+
+// ---------- Barra de instruções do traçado ----------
+const acoesTracado = document.getElementById('acoes-tracado');
+const btnDesfazerPonto = document.getElementById('btn-desfazer-ponto');
+let avisoTemporario = null;
+
+function atualizarInstrucaoTracado() {
+    const tracando = menuManager.modoAtivo === 'FIBRAS';
+    acoesTracado.hidden = !tracando;
+    btnDesfazerPonto.disabled = pontosIntermediarios.length === 0;
+    if (!tracando || avisoTemporario) return;
+    if (!origemFibra) {
+        menuManager.mostrarInstrucao('Toque na caixa de origem do cabo');
+        return;
+    }
+    const n = pontosIntermediarios.length;
+    const pontos = n ? ` · ${n} ponto${n > 1 ? 's' : ''}` : '';
+    menuManager.mostrarInstrucao(`Origem: ${origemFibra.caixa.nome}${pontos} · toque nas esquinas e por último na caixa de destino`);
+}
+
+function avisarTracado(texto) {
+    clearTimeout(avisoTemporario);
+    menuManager.mostrarInstrucao(texto);
+    navigator.vibrate?.([40, 60, 40]);
+    avisoTemporario = setTimeout(() => {
+        avisoTemporario = null;
+        atualizarInstrucaoTracado();
+    }, 2500);
+}
+
+btnDesfazerPonto.addEventListener('click', () => {
+    pontosIntermediarios.pop();
+    atualizarLinhaTemporaria();
+    atualizarInstrucaoTracado();
+});
+
+document.getElementById('btn-cancelar-tracado').addEventListener('click', () => {
+    limparEstadoFibra();
+    menuManager.limparModo();
+});
+
+// Sair do modo Fibra (ou trocar de modo) descarta o traçado pela metade.
+menuManager.aoMudarModo((modo) => {
+    if (modo !== 'FIBRAS' && (origemFibra || pontosIntermediarios.length)) limparEstadoFibra();
+    map.closePopup();
+    atualizarInstrucaoTracado();
+});
 
 // ---------- Login ----------
 const telaAcesso = new TelaAcesso({
