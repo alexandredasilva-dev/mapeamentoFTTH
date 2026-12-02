@@ -70,4 +70,4 @@ Abra `http://localhost:8080`. O login e os dados usam um projeto Firebase; para 
 ## Autor
 
 **Alexandre da Silva** — desenvolvedor JavaScript/Node.js, estudante de Análise e Desenvolvimento de Sistemas (UNIFOR).
-[LinkedIn](https://www.linkedin.com/in/alex-silva-devops)
+[LinkedIn](https://www.linkedin.com/in/alexandredasilva-dev)
